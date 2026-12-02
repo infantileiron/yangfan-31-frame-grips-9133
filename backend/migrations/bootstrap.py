@@ -1,11 +1,13 @@
 """Initial schema for a fresh Compose volume."""
 from src.models.account import Account
 from src.models.audit import Event
+from src.models.bench_day import BenchDay
+from src.models.claim import Claim
 from src.models.dataset import Dataset
 from src.models.review import Review
 from src.models.run import Run
 
-SCHEMA = (Account, Dataset, Run, Review, Event)
+SCHEMA = (Account, Dataset, Run, Review, Event, Claim, BenchDay)
 
 
 def migrate(engine):

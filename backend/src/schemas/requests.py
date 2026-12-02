@@ -26,6 +26,16 @@ class RunRequest(Request):
     parameter: FiniteFloat
 
 
+class ClaimRequest(Request):
+    sample_id: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    dataset_id: Annotated[str, StringConstraints(min_length=36, max_length=36)] | None = None
+
+
+class MeasureRequest(Request):
+    slip_stop_kpa: FiniteFloat = Field(ge=0.1, le=30)
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = None
+
+
 class ReviewRequest(Request):
     decision: Decision
     samples: Annotated[list[Annotated[str, StringConstraints(min_length=1, max_length=120)]], Field(max_length=500)]

@@ -7,10 +7,11 @@
   "upstream": "接收同种软垫材料下的防滑试片停滑压强、背衬档、试样厚度、载荷和展框压痕限值。",
   "downstream": "接样组领取压机的三段加载力和停机检查提示，补片工位领取超范围或超过压痕限值的样框。",
   "labels": {"datasets":"停滑试片批","runs":"预压计算单","results":"样框压强建议","handoff":"台架加载表","input":"试片 CSV","action":"样框预压"},
-  "algorithm": "累计有序阈值编码与岭回归",
-  "method": "背衬四级按裸背、薄衬、中衬、厚衬排序，以是否达到薄衬、中衬、厚衬三个累计标记表示。与试片载荷和厚度共同标准化输入 α=0.25 岭回归。留出与相同连续字段加等间距整数档位的基线比较。安全预留加至停滑预测值后向上取 0.1 kPa，核对压痕限值，并将合格预计压强乘以垫片总面积换成牛顿。",
+  "algorithm": "旧模型基准 + 背衬档实测校正，按台架名额择片",
+  "method": "背衬四级按裸背、薄衬、中衬、厚衬排序，以是否达到薄衬、中衬、厚衬三个累计标记表示。与试片载荷和厚度共同标准化输入 α=0.25 岭回归，留出与等间距整数档位基线比较。换批垫料后旧模型仅作基准：按背衬档维护加性偏差（实测停滑压强减旧模型估算），薄衬先验为负、厚衬为正，按留出残差更新后验并组成 90% 预压区间。区间整体不超过压痕限值才安排预压，整体超过才换背衬或扩大垫面，跨过限值的样框等实测。预留值加至估算值后向上取 0.1 kPa，合格压强乘垫片总面积换成牛顿。台架按北京时间每日三片、已领未测也占名额；每次从跨限或超范围样框中选预计能让最多同批样框判清的试片，实测入账后重新校正再选下一片，预计再测判不清更多样框即停。",
   "seed_name": "帛页_织物样框试片_2026-11-29.csv",
   "scenario": ["08:20 台架工导出帛页_织物样框试片_2026-11-29.csv。","08:27 接样员核对 104 条训练、32 条留出与 5 个待压件。","08:36 分析员输入 0.8 kPa 预留后提交计算。","08:44 核对中衬停滑压力和两种编码的留出 MAE。","08:52 密绒边样改衬，双层覆样排补片。","09:00 签发蓝经标样预压，按 50%、75%、100% 三级逐档加载。"],
+  "bench": {"columns":[{"key":"sample_id","label":"样框编号"},{"key":"frame","label":"标样"},{"key":"decision","label":"分流"},{"key":"reason","label":"依据"}],"notes":["台架每个北京时间日历日共测三片，已领未测的领片也占当天名额，领片不能跨日改期。","回传停滑压强按领片编号入账；重复回传返回首次入账记录，不重复计入校正。","预压区间跨过压痕限值的样框继续等，不提前安排预压也不提前退回。","预计再测也不能让更多同批样框判清时停止领取，等待复核签发现有结果。"]},
   "columns": [
     {"key":"sample_id","label":"试片或样框编号","type":"text"},
     {"key":"split","label":"用途","type":"text","choices":["训练","留出","待压"]},
@@ -27,7 +28,7 @@
   "result_columns": [
     {"key":"sample_id","label":"样框编号"},{"key":"frame","label":"标样"},{"key":"backing_grade","label":"背衬档"},
     {"key":"load_g","label":"挂样载荷（g）"},{"key":"surface_limit_kpa","label":"压痕限值（kPa）"},
-    {"key":"stop_prediction_kpa","label":"估算停滑压强（kPa）"},{"key":"proposed_kpa","label":"建议预压（kPa）"},
+    {"key":"stop_prediction_kpa","label":"估算停滑压强（kPa）"},{"key":"estimate_source","label":"估算来源"},{"key":"interval_low_kpa","label":"预压区间下限（kPa）"},{"key":"interval_high_kpa","label":"预压区间上限（kPa）"},{"key":"proposed_kpa","label":"建议预压（kPa）"},
     {"key":"pad_count","label":"垫片数"},{"key":"total_pad_area_cm2","label":"垫面总面积（cm²）"},
     {"key":"trial_force_n","label":"台架总加载力（N）"},{"key":"decision","label":"分流"},{"key":"reason","label":"依据"}
   ],
@@ -40,7 +41,14 @@
       {"sample_id":"BY-P02","key":"decision","value":"换背衬或扩大垫面"},
       {"sample_id":"BY-P02","key":"trial_force_n","value":null},
       {"sample_id":"BY-P03","key":"reason","value":"织物厚度超历史范围"},
-      {"sample_id":"BY-P04","key":"decision","value":"安排样框预压"}
+      {"sample_id":"BY-P04","key":"decision","value":"安排样框预压"},
+      {"sample_id":"BY-P05","key":"decision","value":"等待补测"}
+    ],
+    "bench_path":"/api/domain/bench-plan",
+    "bench_assertions":[
+      {"key":"bench.timezone","value":"Asia/Shanghai"},
+      {"key":"bench.daily_slots","value":3},
+      {"key":"decision","value":"claim"}
     ]
   }
 }

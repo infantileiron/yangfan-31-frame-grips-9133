@@ -5,28 +5,23 @@ def tenth_up(value):
     return float(Decimal(str(value)).quantize(Decimal("0.1"), rounding=ROUND_CEILING))
 
 
-def recommend(row, estimate, gap, buffer_kpa):
-    proposed = tenth_up(Decimal(str(estimate)) + Decimal(str(buffer_kpa))) if estimate is not None else None
+def sheet_row(row, assessment):
+    """Turn a raw candidate row plus its calibrated assessment into a sheet row."""
+    proposed = assessment["proposed"]
     limit = row["surface_limit_kpa"]
-    if gap:
-        decision = "补做试片"
-        reason = f"{gap}超历史范围"
-    elif proposed > limit:
-        decision = "换背衬或扩大垫面"
-        reason = "建议预压超过压痕限值"
-    else:
-        decision = "安排样框预压"
-        reason = "建议预压落在试片限值内"
+    decision = assessment["decision"]
     area_cm2 = row["pad_area_cm2"] * int(row["pad_count"])
     # 1 kPa applied to 1 cm² equals 0.1 N.
-    force = round(proposed * area_cm2 * 0.1, 2) if decision == "安排样框预压" else None
+    force = round(proposed * area_cm2 * 0.1, 2) if decision == "安排样框预压" and proposed is not None else None
     return {
         "sample_id": row["sample_id"], "frame": row["frame"], "backing_grade": row["backing_grade"],
         "load_g": row["coupon_load_g"], "surface_limit_kpa": limit,
-        "stop_prediction_kpa": round(estimate, 3) if estimate is not None else None,
+        "stop_prediction_kpa": round(assessment["estimate"], 3) if assessment["estimate"] is not None else None,
+        "estimate_source": assessment["source"],
+        "interval_low_kpa": assessment["low"], "interval_high_kpa": assessment["high"],
         "proposed_kpa": proposed, "pad_count": int(row["pad_count"]),
         "total_pad_area_cm2": round(area_cm2, 4),
-        "trial_force_n": force, "decision": decision, "reason": reason,
+        "trial_force_n": force, "decision": decision, "reason": assessment["reason"],
     }
 
 

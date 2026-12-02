@@ -5,8 +5,10 @@ from datetime import timedelta
 
 from sqlalchemy import and_, or_, select, update
 
+from src.business import bench
 from src.business.algorithm import analyze
 from src.business.profile import PROFILE
+from src.business.selection import plan_hint
 from src.config.settings import ARTIFACTS, Session
 from src.constants.workflow import Stage
 from src.models.base import new_id, utcnow
@@ -43,7 +45,10 @@ def claim():
         run.started_at = utcnow()
         run.attempts += 1
         dataset = db.get(Dataset, run.dataset_id)
-        return run.id, run.lease, run.parameter, dataset.rows
+        ids = {row["sample_id"] for row in dataset.rows}
+        booked = bench.claims_for(db, dataset_id=run.dataset_id)
+        measured = bench.measurements([claim for claim in booked if claim.sample_id in ids])
+        return run.id, run.lease, run.parameter, dataset.rows, measured
 
 
 def verify_result(result):
@@ -62,12 +67,13 @@ def verify_result(result):
 
 
 def execute(job):
-    run_id, lease, parameter, rows = job
+    run_id, lease, parameter, rows, measured = job
     artifact = None
     result = None
     error = None
     try:
-        result = verify_result(analyze(rows, parameter))
+        result = verify_result(analyze(rows, parameter, measured))
+        result["plan_hint"] = plan_hint(rows, parameter, measured)
         artifact = f"{run_id}-{lease}.csv"
         path = ARTIFACTS / artifact
         temporary = path.with_suffix(".tmp")

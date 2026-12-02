@@ -19,6 +19,12 @@ def analyst(account=Depends(current_account)):
     return account
 
 
+def operator(account=Depends(current_account)):
+    if account.role == Role.VIEWER.value:
+        raise HTTPException(403, "观察员不能领片或回传实测。")
+    return account
+
+
 def reviewer(account=Depends(current_account)):
     if account.role != Role.REVIEWER.value:
         raise HTTPException(403, "仅复核员可以签审交接。")
